@@ -1,18 +1,4 @@
-"""Portfolio snapshot for an Alpaca paper trading account.
-
-Pulls the account, open positions and recent orders through Alpaca's Trading
-API and prints one view of where the account stands: equity and day P&L,
-exposure, position weights, concentration, and a few simple risk flags.
-
-It is read-only. It never places, changes or cancels an order, and it only
-connects to the paper environment.
-
-Usage:
-    python snapshot.py                 # text report
-    python snapshot.py --orders 20     # include the last 20 closed orders
-    python snapshot.py --json          # machine-readable output
-    python snapshot.py --max-weight 15 # flag any position over 15% of equity
-"""
+"""Print a snapshot of my Alpaca paper account. Read-only."""
 
 from __future__ import annotations
 
@@ -24,20 +10,15 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
-# --------------------------------------------------------------------------
-# Data model. Kept separate from the API so the math can be tested offline.
-# --------------------------------------------------------------------------
-
 
 def num(value: Any) -> float:
-    """Alpaca returns most money fields as strings. Convert, treating None as 0."""
+    # alpaca sends money as strings
     if value is None or value == "":
         return 0.0
     return float(value)
 
 
 def enum_text(value: Any) -> str:
-    """alpaca-py uses enums for side, status, etc. Return the plain value."""
     return str(getattr(value, "value", value) or "")
 
 
@@ -53,7 +34,7 @@ class PositionRow:
     unrealized_pl: float
     unrealized_pl_pct: float
     change_today_pct: float
-    weight_pct: float = 0.0  # share of equity, filled in by build_snapshot
+    weight_pct: float = 0.0  # filled in by build_snapshot
 
 
 @dataclass
@@ -130,11 +111,10 @@ def build_snapshot(
     max_weight_pct: float = 20.0,
     as_of: datetime | None = None,
 ) -> Snapshot:
-    """Turn raw account/position/order objects into a Snapshot with derived numbers."""
     equity = num(account.equity)
     last_equity = num(account.last_equity)
     long_mv = num(account.long_market_value)
-    short_mv = num(account.short_market_value)  # Alpaca reports this as a negative number
+    short_mv = num(account.short_market_value)  # negative for shorts
 
     rows = sorted((to_position_row(p) for p in positions), key=lambda r: abs(r.market_value), reverse=True)
     for r in rows:
@@ -170,12 +150,7 @@ def build_snapshot(
 
 
 def risk_flags(snap: Snapshot, account: Any, max_weight_pct: float) -> list[str]:
-    """Simple, explainable checks. These are prompts to look closer, not a risk model.
-
-    There is no pattern-day-trader check: Alpaca dropped pattern_day_trader and
-    daytrade_count from account responses on 2026-07-06 with the FINRA
-    intraday-margin migration, and alpaca-py marks them deprecated.
-    """
+    # no PDT check, alpaca removed those fields in july
     flags = []
     for r in snap.positions:
         if r.weight_pct > max_weight_pct:
@@ -193,11 +168,6 @@ def risk_flags(snap: Snapshot, account: Any, max_weight_pct: float) -> list[str]
     if rejected:
         flags.append(f"{len(rejected)} of the last {len(snap.orders)} orders were rejected or expired")
     return flags
-
-
-# --------------------------------------------------------------------------
-# Output
-# --------------------------------------------------------------------------
 
 
 def money(x: float) -> str:
@@ -256,13 +226,7 @@ def render_text(s: Snapshot) -> str:
     return "\n".join(out)
 
 
-# --------------------------------------------------------------------------
-# API access
-# --------------------------------------------------------------------------
-
-
 def fetch(order_limit: int):
-    """Read the account, positions and recent closed orders from the paper API."""
     from alpaca.trading.client import TradingClient
     from alpaca.trading.enums import QueryOrderStatus
     from alpaca.trading.requests import GetOrdersRequest
@@ -272,7 +236,7 @@ def fetch(order_limit: int):
     if not key or not secret:
         sys.exit("Missing APCA_API_KEY_ID / APCA_API_SECRET_KEY. Copy .env.example to .env and add your paper keys.")
 
-    # paper=True is hard-coded on purpose: this tool never touches a live account.
+    # paper only, on purpose
     client = TradingClient(key, secret, paper=True)
     account = client.get_account()
     positions = client.get_all_positions()
@@ -283,7 +247,7 @@ def fetch(order_limit: int):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Read-only snapshot of an Alpaca paper trading account.")
+    parser = argparse.ArgumentParser(description="Read-only Alpaca paper account snapshot.")
     parser.add_argument("--orders", type=int, default=10, help="number of recent closed orders to show (0 to skip)")
     parser.add_argument("--max-weight", type=float, default=20.0, help="flag positions above this %% of equity")
     parser.add_argument("--json", action="store_true", help="print JSON instead of the text report")
@@ -294,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
 
         load_dotenv()
     except ImportError:
-        pass  # env vars can still be set in the shell
+        pass  # fine, use shell env vars
 
     account, positions, orders = fetch(args.orders)
     snap = build_snapshot(account, positions, orders, max_weight_pct=args.max_weight)
