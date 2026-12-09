@@ -143,3 +143,10 @@ def test_text_and_json_render():
     text = render_text(s)
     assert "AAPL" in text and "Flags" in text
     json.dumps(asdict(s))  # must be serializable
+
+
+def test_no_positions():
+    s = build_snapshot(TradeAccount(**ACCOUNT), [])
+    assert s.positions == []
+    assert s.top_position_pct == 0.0
+    assert "No open positions." in render_text(s)
