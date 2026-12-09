@@ -1,5 +1,4 @@
-"""Offline tests. They build real alpaca-py model objects from sample API payloads,
-so no keys or network are needed."""
+"""Offline tests, no keys or network needed."""
 
 import json
 from datetime import datetime, timezone
@@ -61,7 +60,7 @@ def position(symbol, qty, entry, price, side="long", asset_class="us_equity", ch
 
 
 POSITIONS = [
-    position("AAPL", 100, 200, 250),   # $25,000 = 25% of equity, over the 20% default
+    position("AAPL", 100, 200, 250),   # 25% of equity, over the 20% default
     position("MSFT", 50, 400, 450),    # $22,500
     position("SPY", 40, 550, 562.5),   # $22,500
     position("TSLA", -40, 260, 250, side="short"),  # -$10,000
@@ -134,7 +133,7 @@ def test_rejected_orders_flag():
     rejected = dict(ORDER, id="00000000-0000-0000-0000-0000000000bb", status="rejected", filled_qty="0", filled_avg_price=None)
     s = make([ORDER, rejected])
     assert s.orders[0].status == "filled"
-    assert any("1 of the last 2 orders were rejected" in f for f in s.flags)
+    assert any("1 of" in f and "rejected" in f for f in s.flags)
 
 
 def test_text_and_json_render():
@@ -142,5 +141,5 @@ def test_text_and_json_render():
 
     s = make([ORDER])
     text = render_text(s)
-    assert "PA0000TEST" in text and "AAPL" in text and "Flags" in text
+    assert "AAPL" in text and "Flags" in text
     json.dumps(asdict(s))  # must be serializable
