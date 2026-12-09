@@ -156,17 +156,17 @@ def risk_flags(snap: Snapshot, account: Any, max_weight_pct: float) -> list[str]
         if r.weight_pct > max_weight_pct:
             flags.append(f"{r.symbol} is {r.weight_pct:.1f}% of equity (limit {max_weight_pct:.0f}%)")
     if snap.gross_exposure_pct > 100:
-        flags.append(f"Gross exposure is {snap.gross_exposure_pct:.0f}% of equity, so the account is using margin")
+        flags.append(f"gross exposure {snap.gross_exposure_pct:.0f}%, using margin")
     if snap.cash < 0:
-        flags.append(f"Cash is negative ({money(snap.cash)}), so the account is borrowing")
+        flags.append(f"cash is negative ({money(snap.cash)})")
     if snap.equity and snap.maintenance_margin / snap.equity > 0.5:
-        flags.append("Maintenance margin is more than half of equity")
+        flags.append("maintenance margin over 50% of equity")
     for attr in ("trading_blocked", "account_blocked", "trade_suspended_by_user"):
         if getattr(account, attr, False):
-            flags.append(f"Account has {attr.replace('_', ' ')}")
+            flags.append(attr.replace("_", " "))
     rejected = [o for o in snap.orders if o.status in ("rejected", "expired")]
     if rejected:
-        flags.append(f"{len(rejected)} of the last {len(snap.orders)} orders were rejected or expired")
+        flags.append(f"{len(rejected)} of last {len(snap.orders)} orders rejected or expired")
     return flags
 
 
