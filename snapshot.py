@@ -53,10 +53,8 @@ class OrderRow:
 @dataclass
 class Snapshot:
     as_of: str
-    account_number: str
     status: str
     equity: float
-    last_equity: float
     day_pl: float
     day_pl_pct: float
     cash: float
@@ -126,10 +124,8 @@ def build_snapshot(
 
     snap = Snapshot(
         as_of=(as_of or datetime.now(timezone.utc)).isoformat(timespec="seconds"),
-        account_number=str(account.account_number or ""),
         status=enum_text(account.status),
         equity=equity,
-        last_equity=last_equity,
         day_pl=equity - last_equity,
         day_pl_pct=(equity - last_equity) / last_equity * 100 if last_equity else 0.0,
         cash=num(account.cash),
@@ -181,7 +177,7 @@ def pct(x: float) -> str:
 
 def render_text(s: Snapshot) -> str:
     out = []
-    out.append(f"Alpaca paper account {s.account_number}  ({s.status})   as of {s.as_of}")
+    out.append(f"Alpaca paper account ({s.status})   as of {s.as_of}")
     out.append("")
     out.append(f"  Equity          {money(s.equity):>16}")
     out.append(f"  Day P&L         {money(s.day_pl):>16}   {pct(s.day_pl_pct)}")
