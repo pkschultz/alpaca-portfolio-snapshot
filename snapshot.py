@@ -256,7 +256,10 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         pass  # fine, use shell env vars
 
-    account, positions, orders = fetch(args.orders)
+    try:
+        account, positions, orders = fetch(args.orders)
+    except Exception as e:  # bad keys, network, api down
+        sys.exit(f"alpaca request failed: {e}")
     snap = build_snapshot(account, positions, orders, max_weight_pct=args.max_weight)
     print(json.dumps(asdict(snap), indent=2) if args.json else render_text(snap))
     return 0
